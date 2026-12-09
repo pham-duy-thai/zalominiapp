@@ -1,0 +1,366 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  schemas = ["hospital"]
+  url = env("DATABASE_URL")
+}
+model User {
+  id String @id @default(uuid()) @db.Char(36)
+  email String? @unique @db.VarChar(191)
+  passwordHash String? @db.VarChar(100)
+  role String @default("PATIENT") @db.VarChar(20)
+  active Boolean @default(true)
+  tokenVersion Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  feedback SatisfactionFeedback[]
+  patient Patient?
+  doctor Doctor?
+  sessions RefreshSession[]
+  notifications Notification[]
+  auditLogs AuditLog[]
+  payments Payment[]
+  identities AuthIdentity[]
+  patientLinks PatientLink[]
+  issuedLinkInvitations PatientLinkInvitation[] @relation("LinkIssuer")
+  consumedLinkInvitations PatientLinkInvitation[] @relation("LinkConsumer")
+  @@schema("hospital")
+  @@map("users")
+}
+model RefreshSession {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String @db.Char(36)
+  tokenHash String @unique @db.Char(64)
+  expiresAt DateTime @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([userId, expiresAt])
+  @@schema("hospital")
+  @@map("refresh_sessions")
+}
+model Patient {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String? @unique @db.Char(36)
+  code String @unique @db.VarChar(40)
+  fullName String @db.VarChar(120)
+  dateOfBirth DateTime @db.Date
+  gender String @db.VarChar(10)
+  phone String? @db.VarChar(20)
+  address String? @db.VarChar(255)
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user User? @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  feedback SatisfactionFeedback[]
+  appointments Appointment[]
+  records MedicalRecord[]
+  invoices Invoice[]
+  links PatientLink[]
+  linkInvitations PatientLinkInvitation[]
+  @@index([fullName])
+  @@schema("hospital")
+  @@map("patients")
+}
+model AuthIdentity {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String @db.Char(36)
+  provider String @default("ZALO") @db.VarChar(20)
+  appId String @db.VarChar(40)
+  subject String @db.VarChar(128)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([provider, appId, subject])
+  @@unique([userId, provider, appId])
+  @@schema("hospital")
+  @@map("auth_identities")
+}
+model PatientLink {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String @db.Char(36)
+  patientId String @db.Char(36)
+  relationship String @db.VarChar(20)
+  verificationMethod String @default("STAFF_INVITATION") @db.VarChar(40)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  user User @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  patient Patient @relation(fields:[patientId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([userId, patientId])
+  @@index([patientId, revokedAt])
+  @@schema("hospital")
+  @@map("patient_links")
+}
+model PatientLinkInvitation {
+  id String @id @default(uuid()) @db.Char(36)
+  patientId String @db.Char(36)
+  createdById String @db.Char(36)
+  tokenHash String @unique @db.Char(64)
+  relationship String @db.VarChar(20)
+  expiresAt DateTime @db.Timestamptz(3)
+  usedAt DateTime? @db.Timestamptz(3)
+  usedById String? @db.Char(36)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  patient Patient @relation(fields:[patientId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  issuer User @relation("LinkIssuer",fields:[createdById], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  consumer User? @relation("LinkConsumer",fields:[usedById], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([patientId, expiresAt])
+  @@index([createdById])
+  @@index([usedById])
+  @@schema("hospital")
+  @@map("patient_link_invitations")
+}
+model Specialty {
+  id String @id @default(uuid()) @db.Char(36)
+  name String @unique @db.VarChar(120)
+  description String? @db.Text
+  active Boolean @default(true)
+  doctors Doctor[]
+  @@schema("hospital")
+  @@map("specialties")
+}
+model Doctor {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String? @unique @db.Char(36)
+  specialtyId String @db.Char(36)
+  fullName String @db.VarChar(120)
+  biography String? @db.Text
+  active Boolean @default(true)
+  user User? @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  specialty Specialty @relation(fields:[specialtyId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  schedules DoctorSchedule[]
+  records MedicalRecord[]
+  @@index([specialtyId, active])
+  @@schema("hospital")
+  @@map("doctors")
+}
+model DoctorSchedule {
+  id String @id @default(uuid()) @db.Char(36)
+  doctorId String @db.Char(36)
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  slotMinutes Int @default(30)
+  capacity Int @default(1)
+  room String @db.VarChar(40)
+  active Boolean @default(true)
+  doctor Doctor @relation(fields:[doctorId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  appointments Appointment[]
+  @@unique([doctorId, startsAt])
+  @@index([doctorId, startsAt, endsAt])
+  @@schema("hospital")
+  @@map("doctor_schedules")
+}
+model Appointment {
+  id String @id @default(uuid()) @db.Char(36)
+  patientId String @db.Char(36)
+  scheduleId String @db.Char(36)
+  startsAt DateTime @db.Timestamptz(3)
+  status String @default("PENDING") @db.VarChar(20)
+  reason String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  patient Patient @relation(fields:[patientId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  schedule DoctorSchedule @relation(fields:[scheduleId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  ticket QueueTicket?
+  record MedicalRecord?
+  @@index([scheduleId, startsAt, status])
+  @@index([patientId, startsAt])
+  @@schema("hospital")
+  @@map("appointments")
+}
+model QueueCounter {
+  id String @id @default(uuid()) @db.Char(36)
+  date DateTime @db.Date
+  room String @db.VarChar(40)
+  lastNumber Int @default(0)
+  tickets QueueTicket[]
+  @@unique([date, room])
+  @@schema("hospital")
+  @@map("queue_counters")
+}
+model QueueTicket {
+  id String @id @default(uuid()) @db.Char(36)
+  appointmentId String @unique @db.Char(36)
+  counterId String @db.Char(36)
+  number Int
+  status String @default("WAITING") @db.VarChar(20)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  appointment Appointment @relation(fields:[appointmentId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  counter QueueCounter @relation(fields:[counterId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([counterId, number])
+  @@index([counterId, status])
+  @@schema("hospital")
+  @@map("queue_tickets")
+}
+model MedicalRecord {
+  id String @id @default(uuid()) @db.Char(36)
+  patientId String @db.Char(36)
+  doctorId String @db.Char(36)
+  appointmentId String? @unique @db.Char(36)
+  diagnosis String @db.Text
+  treatment String @db.Text
+  published Boolean @default(false)
+  visitedAt DateTime @default(now()) @db.Timestamptz(3)
+  patient Patient @relation(fields:[patientId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  doctor Doctor @relation(fields:[doctorId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  appointment Appointment? @relation(fields:[appointmentId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  results LabResult[]
+  @@index([patientId, published, visitedAt])
+  @@schema("hospital")
+  @@map("medical_records")
+}
+model LabTest {
+  id String @id @default(uuid()) @db.Char(36)
+  code String @unique @db.VarChar(40)
+  name String @db.VarChar(120)
+  unit String? @db.VarChar(40)
+  referenceRange String? @db.VarChar(120)
+  results LabResult[]
+  @@schema("hospital")
+  @@map("lab_tests")
+}
+model LabResult {
+  id String @id @default(uuid()) @db.Char(36)
+  recordId String @db.Char(36)
+  labTestId String @db.Char(36)
+  value String @db.VarChar(255)
+  publishedAt DateTime? @db.Timestamptz(3)
+  record MedicalRecord @relation(fields:[recordId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  labTest LabTest @relation(fields:[labTestId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([recordId, publishedAt])
+  @@schema("hospital")
+  @@map("lab_results")
+}
+model Invoice {
+  id String @id @default(uuid()) @db.Char(36)
+  patientId String @db.Char(36)
+  code String @unique @db.VarChar(40)
+  status String @default("UNPAID") @db.VarChar(20)
+  total Decimal @db.Decimal(14,2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  patient Patient @relation(fields:[patientId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  items InvoiceItem[]
+  payments Payment[]
+  @@index([patientId, status, createdAt])
+  @@schema("hospital")
+  @@map("invoices")
+}
+model InvoiceItem {
+  id String @id @default(uuid()) @db.Char(36)
+  invoiceId String @db.Char(36)
+  description String @db.VarChar(255)
+  quantity Int
+  unitPrice Decimal @db.Decimal(14,2)
+  invoice Invoice @relation(fields:[invoiceId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([invoiceId])
+  @@schema("hospital")
+  @@map("invoice_items")
+}
+model Payment {
+  id String @id @default(uuid()) @db.Char(36)
+  invoiceId String @db.Char(36)
+  userId String @db.Char(36)
+  idempotencyKey String @unique @db.VarChar(100)
+  provider String @default("MOCK") @db.VarChar(20)
+  providerReference String @unique @db.VarChar(100)
+  status String @db.VarChar(20)
+  amount Decimal @db.Decimal(14,2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  invoice Invoice @relation(fields:[invoiceId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  user User @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([invoiceId, status])
+  @@schema("hospital")
+  @@map("payments")
+}
+model Notification {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String @db.Char(36)
+  title String @db.VarChar(120)
+  body String @db.VarChar(500)
+  readAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([userId, createdAt])
+  @@schema("hospital")
+  @@map("notifications")
+}
+model HospitalInfo {
+  id Int @id @default(1)
+  name String @db.VarChar(120)
+  address String @db.VarChar(255)
+  phone String @db.VarChar(40)
+  email String @db.VarChar(191)
+  workingHours String @db.VarChar(500)
+  serviceInfo String? @db.VarChar(3000)
+  pricingInfo String? @db.VarChar(3000)
+  @@schema("hospital")
+  @@map("hospital_info")
+}
+model AuditLog {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String @db.Char(36)
+  action String @db.VarChar(80)
+  entityId String @db.VarChar(100)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([userId, createdAt])
+  @@index([action, entityId])
+  @@schema("hospital")
+  @@map("audit_logs")
+}
+model ExternalMapping {
+  id String @id @default(uuid()) @db.Char(36)
+  source String @db.VarChar(40)
+  entityType String @db.VarChar(40)
+  internalId String @db.VarChar(100)
+  externalId String @db.VarChar(100)
+  syncedAt DateTime? @db.Timestamptz(3)
+  @@unique([source, entityType, externalId])
+  @@unique([source, entityType, internalId])
+  @@schema("hospital")
+  @@map("external_mappings")
+}
+
+model SatisfactionFeedback {
+  id String @id @default(uuid()) @db.Char(36)
+  userId String @db.Char(36)
+  patientId String @db.Char(36)
+  rating Int
+  comment String @db.VarChar(2000)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields:[userId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  patient Patient @relation(fields:[patientId], references:[id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([patientId, createdAt])
+  @@schema("hospital")
+  @@map("satisfaction_feedback")
+}
+
+model ChatSession {
+  id String @id @db.Char(64)
+  userId String? @db.Char(36)
+  patientId String? @db.Char(36)
+  revision Int @default(0)
+  draft String @db.Text
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  messages ChatMessage[]
+  @@index([updatedAt])
+  @@schema("hospital")
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  sessionId String @db.Char(64)
+  revision Int
+  requestId String @db.Char(36)
+  inputHash String @db.Char(64)
+  userText String @db.VarChar(1000)
+  reply String @db.Text
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@id([sessionId, revision])
+  @@unique([sessionId, requestId])
+  @@schema("hospital")
+  @@map("chat_messages")
+}

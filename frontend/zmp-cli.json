@@ -1,0 +1,10 @@
+{
+  "appId": "3491350673285432173",
+  "name": "HisID-Bệnh viện Minh An",
+  "framework": "react",
+  "template": "blank",
+  "cssPreProcessor": "css",
+  "customBuild": true,
+  "buildCommand": "npm run build",
+  "outDir": "dist"
+}

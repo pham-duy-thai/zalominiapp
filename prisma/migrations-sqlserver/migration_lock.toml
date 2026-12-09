@@ -1,0 +1,2 @@
+# Prisma Migrate uses the internal connector name here, while schema.prisma uses sqlserver.
+provider = "mssql"

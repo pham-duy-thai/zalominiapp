@@ -1,0 +1,27 @@
+[Unit]
+Description=Minh An Hospital API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hospital-api
+Group=hospital-api
+WorkingDirectory=/opt/hospital-api/current
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=192
+ExecStart=/opt/hospital-api/runtime/node-v22.23.4-linux-x64/bin/node dist/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+KillSignal=SIGTERM
+MemoryMax=384M
+CPUQuota=50%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

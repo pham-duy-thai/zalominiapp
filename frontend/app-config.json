@@ -1,0 +1,16 @@
+{
+  "app": {
+    "title": "Bệnh viện Minh An",
+    "headerTitle": "Bệnh viện Minh An",
+    "headerColor": "#ffffff",
+    "textColor": "black",
+    "statusBarColor": "#ffffff",
+    "actionBarHidden": false,
+    "leftButton": "back"
+  },
+  "debug": false,
+  "listCSS": [],
+  "listSyncJS": [],
+  "listAsyncJS": [],
+  "pages": []
+}

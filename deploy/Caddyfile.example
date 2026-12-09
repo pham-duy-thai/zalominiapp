@@ -1,0 +1,7 @@
+# Example ONLY: point this API subdomain to the backend host before using it.
+# The existing hospital website remains on benhvienminhan.com.
+thaipham.vannv.online {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+    header Cache-Control "no-store"
+}
